@@ -1,4 +1,4 @@
-//! Appending, rotation, gzip, keep N and file modes.
+//! Appending, rotation, gzip, keep N, no rotation and file modes.
 
 use std::fs;
 use std::io::Read;
@@ -9,8 +9,8 @@ use flate2::read::GzDecoder;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use super::{Writer, log_owner};
-use crate::constants::{KEEP_ROTATED, LOG_DIR_MODE, LOG_FILE_MODE, MAX_LOG_BYTES, ROOT_UID};
+use super::{Rotation, Writer, log_owner};
+use crate::constants::{LOG_DIR_MODE, LOG_FILE_MODE, LOG_ROTATION, ROOT_UID};
 use crate::record::Record;
 
 const OTHER_UID: u32 = 1000;
@@ -48,7 +48,7 @@ fn numbers(text: &str) -> Vec<u64> {
 }
 
 fn writer(path: &Path) -> Writer {
-    Writer::new(path, MAX_LOG_BYTES, KEEP_ROTATED, None).unwrap()
+    Writer::new(path, Some(LOG_ROTATION), None).unwrap()
 }
 
 #[test]
@@ -73,7 +73,11 @@ fn append_and_modes() {
 #[test]
 fn rotate_gzip_round_trip_and_keep() {
     let (_tmp, path) = setup();
-    let mut writer = Writer::new(&path, 2 * line_bytes(), 2, None).unwrap();
+    let small = Rotation {
+        max_bytes: 2 * line_bytes(),
+        keep: 2,
+    };
+    let mut writer = Writer::new(&path, Some(small), None).unwrap();
     for n in 0..7 {
         writer.write(&record(n)).unwrap();
     }
@@ -101,10 +105,28 @@ fn rotate_gzip_round_trip_and_keep() {
 #[test]
 fn record_larger_than_cap_is_still_written() {
     let (_tmp, path) = setup();
-    let mut writer = Writer::new(&path, 1, KEEP_ROTATED, None).unwrap();
+    let tiny = Rotation {
+        max_bytes: 1,
+        ..LOG_ROTATION
+    };
+    let mut writer = Writer::new(&path, Some(tiny), None).unwrap();
     writer.write(&record(0)).unwrap();
     assert!(!writer.rotated(1).exists());
     assert_eq!(fs::read_to_string(&path).unwrap().lines().count(), 1);
+}
+
+#[test]
+fn no_rotation_keeps_every_line_in_one_file() {
+    let (_tmp, path) = setup();
+    let mut writer = Writer::new(&path, None, None).unwrap();
+    for n in 0..7 {
+        writer.write(&record(n)).unwrap();
+    }
+    assert!(!writer.rotated(1).exists());
+    assert_eq!(
+        numbers(&fs::read_to_string(&path).unwrap()),
+        [0, 1, 2, 3, 4, 5, 6]
+    );
 }
 
 #[test]
@@ -118,13 +140,7 @@ fn owner_is_set_only_as_root() {
     writer(&path); // no owner: the files keep the creator's group
     assert_eq!(fs::metadata(&path).unwrap().gid(), me.gid());
     // As root the uid is root's; here our own uid, and the log group we belong to.
-    Writer::new(
-        &path,
-        MAX_LOG_BYTES,
-        KEEP_ROTATED,
-        Some((me.uid(), log_gid)),
-    )
-    .unwrap();
+    Writer::new(&path, Some(LOG_ROTATION), Some((me.uid(), log_gid))).unwrap();
     for owned in [&path, path.parent().unwrap()] {
         let meta = fs::metadata(owned).unwrap();
         assert_eq!((meta.uid(), meta.gid()), (me.uid(), log_gid));

@@ -2,28 +2,41 @@
 
 use crate::constants::{
     CREDENTIALS, FIRST_USER_UID, PASSWD_GID_FIELD, PASSWD_HOME_FIELD, PASSWD_SEP, PASSWD_UID_FIELD,
-    PATH_SEP, ROOT_UID,
+    PATH_SEP, PUBLIC_FILES, ROOT_UID,
 };
 
-/// Each credential path under each checked home, with the programs that own it.
-pub struct Credentials(Vec<(String, &'static [&'static str])>);
+/// Each credential path under each checked home, with the programs that own it, and the public files among them.
+pub struct Credentials {
+    paths: Vec<(String, &'static [&'static str])>,
+    public: Vec<String>,
+}
 
 impl Credentials {
     pub fn new(homes: &[String]) -> Self {
-        let home_paths = homes.iter().map(|home| home.trim_end_matches(PATH_SEP));
-        let paths = home_paths
+        let home_paths = || homes.iter().map(|home| home.trim_end_matches(PATH_SEP));
+        let paths = home_paths()
             .flat_map(|home| {
                 CREDENTIALS
                     .iter()
                     .map(move |&(folder, owners)| (format!("{home}{PATH_SEP}{folder}"), owners))
             })
             .collect();
-        Credentials(paths)
+        let public = home_paths()
+            .flat_map(|home| {
+                PUBLIC_FILES
+                    .iter()
+                    .map(move |file| format!("{home}{PATH_SEP}{file}"))
+            })
+            .collect();
+        Credentials { paths, public }
     }
 
-    /// True when comm opened a credential path, or one inside it, that is not its own.
+    /// True when comm opened a credential path, or one inside it, that is not its own and not public.
     pub fn foreign(&self, comm: &str, path: &str) -> bool {
-        self.0.iter().any(|(credential, owners)| {
+        if self.public.iter().any(|public| public == path) {
+            return false;
+        }
+        self.paths.iter().any(|(credential, owners)| {
             let inside = path
                 .strip_prefix(credential.as_str())
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(PATH_SEP));

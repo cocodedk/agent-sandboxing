@@ -30,6 +30,12 @@ class Tray:
         self.indicator = AppIndicator.Indicator.new(
             c.APP_ID, c.ICON_OK, AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        # Built once: refresh only relabels and hides slots, since a new menu closes an open one.
+        self.status = self.item("")
+        self.net_slots = [self.item("") for _ in range(c.NET_ITEMS)]
+        self.net_empty = self.item(c.MENU_NETWORK_EMPTY)
+        self.record_slots = [self.item("") for _ in range(c.MENU_RECORDS)]
+        self.indicator.set_menu(self.build_menu())
 
     def poll(self):
         self.records = (self.records + self.follower.poll())[-c.RECORDS_KEPT:]
@@ -54,34 +60,38 @@ class Tray:
         self.shown = state
         icon = alerts.icon_name(self.running and not denied, count)
         self.indicator.set_icon_full(icon, c.APP_NAME)
-        self.indicator.set_menu(self.build_menu(alerts.status_text(self.running, count, denied)))
+        self.status.set_label(alerts.status_text(self.running, count, denied))
+        net_lines = [c.MENU_RECORD.format(time=alerts.local_time(time, c.TIME_FORMAT_SECONDS), line=line)
+                     for time, line, _key in reversed(self.network.items)]
+        self.fill(self.net_slots, net_lines)
+        self.net_empty.set_visible(not net_lines)
+        self.fill(self.record_slots, [
+            c.MENU_RECORD.format(time=alerts.local_time(r["time"]), line=alerts.line_text(r, HOME))
+            for r in reversed(self.records[-c.MENU_RECORDS:])])
 
-    def build_menu(self, status):
+    @staticmethod
+    def fill(items, lines):
+        for item, (label, visible) in zip(items, alerts.slots(lines, len(items))):
+            item.set_label(label)
+            item.set_visible(visible)
+
+    def build_menu(self):
         menu = Gtk.Menu()
-        menu.append(self.item(status))
-        menu.append(self.network_item())
-        for record in reversed(self.records[-c.MENU_RECORDS:]):
-            text = c.MENU_RECORD.format(
-                time=alerts.local_time(record["time"]), line=alerts.line_text(record, HOME))
-            menu.append(self.item(text))
+        menu.append(self.status)
+        sub = Gtk.Menu()
+        for item in [*self.net_slots, self.net_empty]:
+            sub.append(item)
+        network = self.item(c.MENU_NETWORK, sensitive=True)
+        network.set_submenu(sub)
+        menu.append(network)
+        for item in self.record_slots:
+            menu.append(item)
         menu.append(Gtk.SeparatorMenuItem())
         mark = self.item(c.MENU_MARK_SEEN, sensitive=True)
         mark.connect("activate", self.mark_seen)
         menu.append(mark)
         menu.show_all()
         return menu
-
-    def network_item(self):
-        sub = Gtk.Menu()
-        for time, line, _key in reversed(self.network.items):
-            text = c.MENU_RECORD.format(
-                time=alerts.local_time(time, c.TIME_FORMAT_SECONDS), line=line)
-            sub.append(self.item(text))
-        if not self.network.items:
-            sub.append(self.item(c.MENU_NETWORK_EMPTY))
-        item = self.item(c.MENU_NETWORK, sensitive=True)
-        item.set_submenu(sub)
-        return item
 
     @staticmethod
     def item(label, sensitive=False):

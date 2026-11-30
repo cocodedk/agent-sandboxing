@@ -22,9 +22,8 @@ use std::thread;
 
 use constants::{
     ALERT_FILE_NAME, ALERT_KINDS, BPFTRACE, BPFTRACE_ARGS, EXIT_OK, EXIT_TRACER_DIED, FIELD_KIND,
-    INSTALL_DIR, KEEP_ALERTS, KEEP_ROTATED, KIND_ALERT, LINE_END_BYTE, LOG_DIR, LOG_FILE_NAME,
-    MAX_ALERT_BYTES, MAX_LOG_BYTES, NOTIFY_INTERVAL, NOTIFY_SEND, PASSWD_FILE, PROC_DIR,
-    PROGRAM_FILE_NAME, RUN_USER_DIR, STOP_SIGNALS,
+    INSTALL_DIR, KIND_ALERT, LINE_END_BYTE, LOG_DIR, LOG_FILE_NAME, LOG_ROTATION, NOTIFY_INTERVAL,
+    NOTIFY_SEND, PASSWD_FILE, PROC_DIR, PROGRAM_FILE_NAME, RUN_USER_DIR, STOP_SIGNALS,
 };
 use danger::{Credentials, accounts, homes};
 use events::Events;
@@ -52,7 +51,7 @@ fn forward_stop() {
     }
 }
 
-/// The main log, the alerts file that keeps alerts far longer, and the desktop notifier.
+/// The main log, the alerts file that is never rotated, and the desktop notifier.
 struct Logs {
     all: Mutex<Writer>,
     alerts: Mutex<Writer>,
@@ -166,13 +165,8 @@ fn serve(
         interval: NOTIFY_INTERVAL,
     };
     let logs = Logs {
-        all: Mutex::new(Writer::new(log_file, MAX_LOG_BYTES, KEEP_ROTATED, owner)?),
-        alerts: Mutex::new(Writer::new(
-            &alert_file,
-            MAX_ALERT_BYTES,
-            KEEP_ALERTS,
-            owner,
-        )?),
+        all: Mutex::new(Writer::new(log_file, Some(LOG_ROTATION), owner)?),
+        alerts: Mutex::new(Writer::new(&alert_file, None, owner)?),
         notify: notifier.spawn(),
     };
     let filled = program::write_filled(&text)?;

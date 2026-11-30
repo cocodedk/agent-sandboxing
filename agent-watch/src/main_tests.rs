@@ -11,9 +11,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use super::{CHILD, Logs, STOPPING, run, serve};
-use crate::constants::{
-    ALERT_FILE_NAME, EXIT_OK, EXIT_TRACER_DIED, KEEP_ROTATED, LOG_FILE_NAME, MAX_LOG_BYTES,
-};
+use crate::constants::{ALERT_FILE_NAME, EXIT_OK, EXIT_TRACER_DIED, LOG_FILE_NAME, LOG_ROTATION};
 use crate::danger::Credentials;
 use crate::events::Events;
 use crate::program::Names;
@@ -45,7 +43,7 @@ fn records(path: &std::path::Path) -> Vec<Value> {
 }
 
 fn writer(path: &std::path::Path) -> Mutex<Writer> {
-    Mutex::new(Writer::new(path, MAX_LOG_BYTES, KEEP_ROTATED, None).unwrap())
+    Mutex::new(Writer::new(path, Some(LOG_ROTATION), None).unwrap())
 }
 
 /// The exit code, the main log's records, the alerts file's records, and how many went to the notifier.

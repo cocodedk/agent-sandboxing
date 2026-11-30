@@ -51,11 +51,17 @@ fn own(path: &Path, mode: u32, owner: Option<(u32, u32)>) -> io::Result<()> {
     }
 }
 
-/// One log file plus up to keep gzip copies: name.1.gz is the newest.
+/// Rotate past max_bytes, keeping up to keep gzip copies: name.1.gz is the newest.
+#[derive(Clone, Copy)]
+pub struct Rotation {
+    pub max_bytes: u64,
+    pub keep: u32,
+}
+
+/// One log file, and its gzip copies when it rotates; with no rotation it only grows.
 pub struct Writer {
     path: PathBuf,
-    max_bytes: u64,
-    keep: u32,
+    rotation: Option<Rotation>,
     owner: Option<(u32, u32)>,
     file: File,
     size: u64,
@@ -64,8 +70,7 @@ pub struct Writer {
 impl Writer {
     pub fn new(
         path: &Path,
-        max_bytes: u64,
-        keep: u32,
+        rotation: Option<Rotation>,
         owner: Option<(u32, u32)>,
     ) -> io::Result<Self> {
         let dir = path
@@ -77,8 +82,7 @@ impl Writer {
         let size = file.metadata()?.len();
         Ok(Writer {
             path: path.to_path_buf(),
-            max_bytes,
-            keep,
+            rotation,
             owner,
             file,
             size,
@@ -107,8 +111,9 @@ impl Writer {
         let mut line = serde_json::to_vec(record)?;
         line.push(LINE_END_BYTE);
         let length = line.len() as u64;
-        if self.size > 0 && self.size + length > self.max_bytes {
-            self.rotate()?;
+        let full = |rotation: &Rotation| self.size > 0 && self.size + length > rotation.max_bytes;
+        if let Some(rotation) = self.rotation.filter(full) {
+            self.rotate(rotation.keep)?;
         }
         self.file.write_all(&line)?;
         self.size += length;
@@ -116,9 +121,9 @@ impl Writer {
     }
 
     /// Gzip the current file to .1.gz, shift older copies up, drop those past keep.
-    fn rotate(&mut self) -> io::Result<()> {
-        unless_missing(fs::remove_file(self.rotated(self.keep)))?;
-        for number in (1..self.keep).rev() {
+    fn rotate(&mut self, keep: u32) -> io::Result<()> {
+        unless_missing(fs::remove_file(self.rotated(keep)))?;
+        for number in (1..keep).rev() {
             unless_missing(fs::rename(self.rotated(number), self.rotated(number + 1)))?;
         }
         let newest = self.rotated(1);

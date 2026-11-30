@@ -8,7 +8,7 @@ import alerts
 
 import constants as c
 
-EXPECTED_TESTS = 31
+EXPECTED_TESTS = 32
 HOME = "/home/u"
 ALERT = {"time": "2026-11-27T10:10:34.228Z", "kind": "alert", "agent": "claude",
          "pid": 12, "comm": "cat", "path": HOME + "/.ssh/id_ed25519", "mode": "read"}
@@ -129,6 +129,10 @@ class TextTest(unittest.TestCase):
         self.assertRegex(alerts.local_time(ALERT["time"]), r"^\d\d:\d\d$")
         self.assertRegex(alerts.local_time(ALERT["time"], c.TIME_FORMAT_SECONDS),
                          r"^\d\d:\d\d:\d\d$")
+
+    def test_slots_pad_with_hidden_blanks_and_cut_the_rest(self):
+        self.assertEqual(alerts.slots(["a"], 3), [("a", True), ("", False), ("", False)])
+        self.assertEqual(alerts.slots(["a", "b", "c"], 2), [("a", True), ("b", True)])
 
     def test_lost_line_without_count(self):
         self.assertEqual(alerts.line_text(dict(LOST, count=None), HOME),

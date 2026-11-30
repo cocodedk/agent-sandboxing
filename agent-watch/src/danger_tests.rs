@@ -24,6 +24,15 @@ fn a_tool_reading_its_own_folder_is_no_alert() {
     let credentials = credentials();
     assert!(!credentials.foreign("ssh", "/home/agent/.ssh/id_ed25519"));
     assert!(!credentials.foreign("gh", "/home/agent/.config/gh/hosts.yml"));
+    assert!(!credentials.foreign("docker-compose", "/home/agent/.docker/config.json"));
+}
+
+#[test]
+fn a_public_file_is_no_alert_for_any_program() {
+    let credentials = credentials();
+    assert!(!credentials.foreign("curl", "/home/agent/.ssh/known_hosts"));
+    assert!(!credentials.foreign("cat", "/root/.ssh/known_hosts"));
+    assert!(credentials.foreign("curl", "/home/agent/.ssh/id_ed25519"));
 }
 
 #[test]

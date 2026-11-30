@@ -22,21 +22,50 @@ BEGIN
 }
 
 // Every exec clears the mark first, so a failed exec cannot mark a later one.
-tracepoint:syscalls:sys_enter_execve,
-tracepoint:syscalls:sys_enter_execveat
+// The syscall entry functions, not the sys_enter tracepoints: on kernel 7.0 the kernel ran those for about 1 exec in 10.
+// x86_64: execve's argv is in si, execveat's in dx; the two blocks differ only there.
+// A browser helper (--type=...) carries the flag too, as renderers do; it stays under its browser.
+// A while loop, the shape that was measured; bpftrace 0.25 warns that while is deprecated.
+kprobe:__x64_sys_execve
 {
   $ignore = delete(@debug, (uint64)tid);
-  // A browser helper (--type=...) carries the flag too, as renderers do; it stays under its browser.
-  // A while loop: bpftrace 0.25 refuses the args builtin inside a for loop.
+  $argv = (uint64)((struct pt_regs *)arg0)->si;
   $flag = 0;
   $helper = 0;
   $i = 0;
   while ($i < @@DEBUG_MAX_ARGS@@) {
-    $arg = args.argv[$i];
+    $arg = *uptr((uint64 *)($argv + $i * @@POINTER_BYTES@@));
     if ($arg == 0) {
       break;
     }
-    $text = str($arg, @@DEBUG_PREFIX_READ@@);
+    $text = str(uptr((int8 *)$arg), @@DEBUG_PREFIX_READ@@);
+    if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) {
+      $flag = 1;
+    }
+    if (strncmp($text, "@@CHILD_TYPE@@", @@CHILD_TYPE_LEN@@) == 0) {
+      $helper = 1;
+      break;
+    }
+    $i++;
+  }
+  if ($flag && !$helper) {
+    @debug[(uint64)tid] = 1;
+  }
+}
+
+kprobe:__x64_sys_execveat
+{
+  $ignore = delete(@debug, (uint64)tid);
+  $argv = (uint64)((struct pt_regs *)arg0)->dx;
+  $flag = 0;
+  $helper = 0;
+  $i = 0;
+  while ($i < @@DEBUG_MAX_ARGS@@) {
+    $arg = *uptr((uint64 *)($argv + $i * @@POINTER_BYTES@@));
+    if ($arg == 0) {
+      break;
+    }
+    $text = str(uptr((int8 *)$arg), @@DEBUG_PREFIX_READ@@);
     if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) {
       $flag = 1;
     }
