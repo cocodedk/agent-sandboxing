@@ -55,6 +55,12 @@ def _parse(line):
     return None
 
 
+def slots(lines, count):
+    """(label, visible) for each of count menu slots: the lines first, then hidden blanks."""
+    shown = [(line, True) for line in lines[:count]]
+    return shown + [("", False)] * (count - len(shown))
+
+
 def unseen(records, seen):
     return [r for r in records if r["time"] > seen]
 

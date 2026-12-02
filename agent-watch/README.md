@@ -1,6 +1,6 @@
 # agent-watch
 
-A root systemd service that keeps a log of what AI agents do on this computer. For every agent process and every process it starts, it logs the files they open, the hosts they connect to, the host names they look up and the programs they run. It covers agents in and out of the sandbox, Claude Code included. It uses bpftrace and runs on Linux.
+A root systemd service that keeps a log of what AI agents do on this computer. For every agent process and every process it starts, it logs the files they open, the hosts they connect to, the host names they look up and the programs they run. It covers agents in and out of the sandbox, Claude Code included. It uses bpftrace and runs on x86_64 Linux.
 
 ## What is logged
 
@@ -22,9 +22,9 @@ A browser started with the debug flag (`--remote-debugging-port` or `--remote-de
 
 ## Alerts
 
-An `alert` is a credential folder or file in a home (`~/.ssh`, `~/.gnupg`, `~/.config/gh`, `~/.docker`, `~/.password-store`, `~/.aws`, `~/.config/gcloud`, `~/.kube`, `~/.netrc`, `~/.git-credentials`) opened by an agent's program that is not that folder's own tool: `cat` reading `~/.ssh/id_ed25519` is an alert, `ssh` reading it is not. A folder with no listed tool alerts on every reader. The list is `CREDENTIALS` in `src/constants/mod.rs`. Homes are root's and those of accounts with uid 1000 and up. One alert per program, file and agent an hour.
+An `alert` is a credential folder or file in a home (`~/.ssh`, `~/.gnupg`, `~/.config/gh`, `~/.docker`, `~/.password-store`, `~/.aws`, `~/.config/gcloud`, `~/.kube`, `~/.netrc`, `~/.git-credentials`) opened by an agent's program that is not that folder's own tool: `cat` reading `~/.ssh/id_ed25519` is an alert, `ssh` reading it is not. A folder with no listed tool alerts on every reader. The list is `CREDENTIALS` in `src/constants/mod.rs`. Opening `~/.ssh/known_hosts` is never an alert: it holds only the public keys of servers you have connected to, and curl opens it on every run (`PUBLIC_FILES`). Homes are root's and those of accounts with uid 1000 and up. One alert per program, file and agent an hour.
 
-Alerts and `lost` records also go to `/var/log/agent-watch/alerts.jsonl`, which keeps them far longer than the main log: a burst of file opens (a large search) can fill the main log's 13 files in seconds.
+Alerts and `lost` records also go to `/var/log/agent-watch/alerts.jsonl`, which is never rotated, so no alert is ever deleted. The main log is different: a burst of file opens, such as a large search, can fill its 13 files in seconds.
 
 The root service shows each alert as a desktop notification itself: at once, then at most one every 30 seconds with a count. It runs `notify-send` as each logged-in user with that user's session bus, so an agent running as you cannot stop it by stopping a program of yours. It can still switch your desktop's notifications off; only an agent in the box or under another account is fenced off from that. `lost` records are not notified: they show in the tray.
 
@@ -82,7 +82,7 @@ The service's own messages are in the journal: `journalctl -u agent-watch`.
 
 ## Rotation and disk use
 
-When the log reaches 8 MiB, it is gzipped to `agent-watch.jsonl.1.gz`, older copies move up one number, and copies past 12 are deleted. The log never takes more than about 8 MiB × 13 = 104 MiB, and usually much less, since the copies are compressed. The limits are `MAX_LOG_BYTES` and `KEEP_ROTATED` in `src/constants/mod.rs`. The alerts file rotates the same way at 1 MiB and keeps 4 copies (`MAX_ALERT_BYTES`, `KEEP_ALERTS`).
+When the log reaches 8 MiB, it is gzipped to `agent-watch.jsonl.1.gz`, older copies move up one number, and copies past 12 are deleted. The log never takes more than about 8 MiB × 13 = 104 MiB, and usually much less, since the copies are compressed. The limits are `LOG_ROTATION` in `src/constants/mod.rs`. The alerts file is never rotated and only grows: by a few KB a day at the rate seen so far on one machine (an estimate), plus one `lost` record each time the kernel drops events. An agent that opens many new files in a credential folder can make it grow fast; check its size with `ls -lh /var/log/agent-watch/alerts.jsonl`.
 
 ## Changing the list of agents
 

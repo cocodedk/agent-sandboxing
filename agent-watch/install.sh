@@ -10,6 +10,8 @@ TRAY_UNIT=agent-watch-tray.service
 USER_UNIT_DIR=/etc/systemd/user
 LOG_DIR=/var/log/agent-watch
 BPFTRACE=/usr/bin/bpftrace
+# The exec probe reads this architecture's syscall registers.
+ARCH=x86_64
 SOURCE=$(cd "$(dirname "$0")" && pwd)
 BUILT="$SOURCE/target/release/agent-watch"
 PREVIOUS=.previous
@@ -18,6 +20,10 @@ SETTLE_SECONDS=20
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "agent-watch: run as root, for example: sudo $0" >&2
+  exit 1
+fi
+if [ "$(uname -m)" != "$ARCH" ]; then
+  echo "agent-watch: runs on $ARCH computers only; this one is $(uname -m)" >&2
   exit 1
 fi
 if [ ! -x "$BPFTRACE" ]; then
@@ -72,4 +78,4 @@ fi
 
 echo "agent-watch is running. The log is $LOG_DIR/agent-watch.jsonl (older parts gzipped beside it)."
 echo "Read it with: zcat -f $LOG_DIR/agent-watch.jsonl* | jq ."
-echo "Alerts are kept longer in $LOG_DIR/alerts.jsonl; the tray icon shows them."
+echo "Alerts are kept for good in $LOG_DIR/alerts.jsonl, and the tray icon shows them."

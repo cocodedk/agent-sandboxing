@@ -33,7 +33,7 @@ const SOURCES: [&str; 21] = [
     include_str!("network_tests.rs"),
 ];
 const TEST_MARK: &str = "#[test]\n";
-const EXPECTED_TESTS: usize = 51;
+const EXPECTED_TESTS: usize = 53;
 
 #[test]
 fn unit_runs_the_installed_binary() {

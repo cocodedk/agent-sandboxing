@@ -5,6 +5,8 @@ pub use network::*;
 
 use std::time::Duration;
 
+use crate::writer::Rotation;
+
 /// Process names (comm: at most 15 chars) that make a process an agent root.
 pub const AGENT_NAMES: &[&str] = &[
     "claude",
@@ -52,11 +54,11 @@ pub const LOG_GROUP: &str = "adm";
 pub const LOG_FILE_MODE: u32 = 0o640;
 pub const LOG_DIR_MODE: u32 = 0o750;
 pub const ROOT_UID: u32 = 0;
-pub const MAX_LOG_BYTES: u64 = 8 * 1024 * 1024;
-pub const KEEP_ROTATED: u32 = 12;
-/// Alerts are rare: a small file that keeps them far longer than the main log, which a burst fills in seconds.
-pub const MAX_ALERT_BYTES: u64 = 1024 * 1024;
-pub const KEEP_ALERTS: u32 = 4;
+/// The main log only: the alerts file is never rotated, so no alert is ever deleted.
+pub const LOG_ROTATION: Rotation = Rotation {
+    max_bytes: 8 * 1024 * 1024,
+    keep: 12,
+};
 pub const DEDUPE_WINDOW: Duration = Duration::from_secs(3600);
 /// Dedupe keys kept before the window starts over early: bounds memory.
 pub const SEEN_MAX: usize = 100_000;
@@ -73,6 +75,7 @@ pub const PLACEHOLDER_MAP_KEYS: &str = "@@MAX_MAP_KEYS@@";
 pub const PLACEHOLDER_DEBUG_PREFIX: &str = "@@DEBUG_PREFIX@@";
 pub const PLACEHOLDER_DEBUG_LEN: &str = "@@DEBUG_PREFIX_LEN@@";
 pub const PLACEHOLDER_DEBUG_READ: &str = "@@DEBUG_PREFIX_READ@@";
+pub const PLACEHOLDER_POINTER_BYTES: &str = "@@POINTER_BYTES@@";
 pub const PLACEHOLDER_DEBUG_ARGS: &str = "@@DEBUG_MAX_ARGS@@";
 pub const PLACEHOLDER_CHILD_TYPE: &str = "@@CHILD_TYPE@@";
 pub const PLACEHOLDER_CHILD_TYPE_LEN: &str = "@@CHILD_TYPE_LEN@@";
@@ -92,6 +95,8 @@ pub const DEBUG_PREFIX_READ: usize = DEBUG_FLAG_PREFIX.len() + 1;
 /// Arguments searched for the flag, at exec and in /proc: bounds the probe's loop.
 /// Automation tools pass about 40; past this a flag is missed.
 pub const DEBUG_MAX_ARGS: usize = 128;
+/// An x86_64 user pointer: argv is an array of them.
+pub const POINTER_BYTES: usize = size_of::<u64>();
 /// Chromium rewrites its cmdline (setproctitle) as one string of space-separated arguments.
 pub const TITLE_SEP: u8 = b' ';
 /// A Chromium helper (zygote, renderer, gpu) carries this; it sits under its browser, not as a root.
@@ -156,7 +161,7 @@ pub const CREDENTIALS: &[(&str, &[&str])] = &[
     (".ssh", &["ssh", "ssh-keygen"]),
     (".gnupg", &["gpg"]),
     (".config/gh", &["gh"]),
-    (".docker", &["docker", "docker-buildx"]),
+    (".docker", &["docker", "docker-buildx", "docker-compose"]),
     (".password-store", &["tree", "gpg"]), // pass lists with tree, decrypts with gpg
     (".aws", &[]),
     (".config/gcloud", &[]),
@@ -164,6 +169,8 @@ pub const CREDENTIALS: &[(&str, &[&str])] = &[
     (".netrc", &[]),
     (".git-credentials", &[]),
 ];
+/// Public files inside those folders, no alert for any program: known_hosts holds servers' public keys.
+pub const PUBLIC_FILES: &[&str] = &[".ssh/known_hosts"];
 pub const PATH_SEP: char = '/';
 pub const PASSWD_SEP: char = ':';
 pub const PASSWD_UID_FIELD: usize = 2;
