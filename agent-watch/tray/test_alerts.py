@@ -8,7 +8,7 @@ import alerts
 
 import constants as c
 
-EXPECTED_TESTS = 32
+EXPECTED_TESTS = 34
 HOME = "/home/u"
 ALERT = {"time": "2026-11-27T10:10:34.228Z", "kind": "alert", "agent": "claude",
          "pid": 12, "comm": "cat", "path": HOME + "/.ssh/id_ed25519", "mode": "read"}
@@ -101,11 +101,11 @@ class TextTest(unittest.TestCase):
 
     def test_alert_line_home_and_read(self):
         self.assertEqual(alerts.line_text(ALERT, HOME),
-                         "cat read ~/.ssh/id_ed25519 (agent claude)")
+                         "🟠 cat read ~/.ssh/id_ed25519 (agent claude)")
 
     def test_write_and_outside_home(self):
         rec = dict(ALERT, mode="write", path="/home/ux/f")
-        self.assertEqual(alerts.line_text(rec, HOME), "cat wrote /home/ux/f (agent claude)")
+        self.assertEqual(alerts.line_text(rec, HOME), "🟠 cat wrote /home/ux/f (agent claude)")
 
     def test_home_itself(self):
         self.assertIn(" ~ ", alerts.line_text(dict(ALERT, path=HOME), HOME))
@@ -134,9 +134,19 @@ class TextTest(unittest.TestCase):
         self.assertEqual(alerts.slots(["a"], 3), [("a", True), ("", False), ("", False)])
         self.assertEqual(alerts.slots(["a", "b", "c"], 2), [("a", True), ("b", True)])
 
+    def test_show_log_script_is_beside_the_tray_and_executable(self):
+        self.assertTrue(os.access(c.SHOW_LOG_CMD[-1], os.X_OK))
+        self.assertEqual(c.FOLLOW_LOG_CMD, [*c.SHOW_LOG_CMD, "-f"])
+
     def test_lost_line_without_count(self):
         self.assertEqual(alerts.line_text(dict(LOST, count=None), HOME),
                          "missed some events: the watcher was overloaded")
+
+    def test_dot_by_agent(self):
+        self.assertEqual(alerts.dot("pi-box"), alerts.dot("pi"))
+        self.assertNotEqual(alerts.dot("pi"), alerts.dot("claude"))
+        self.assertEqual(alerts.dot("chrome"), c.DOT_OTHER)
+        self.assertEqual(alerts.dot(None), c.DOT_OTHER)
 
     def test_suite_size(self):
         suite = unittest.defaultTestLoader.discover(os.path.dirname(__file__))

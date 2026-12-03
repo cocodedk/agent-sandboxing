@@ -9,6 +9,7 @@ UNIT=agent-watch.service
 TRAY_UNIT=agent-watch-tray.service
 USER_UNIT_DIR=/etc/systemd/user
 LOG_DIR=/var/log/agent-watch
+LOG_CMD=/usr/local/bin/agent-watch-log
 BPFTRACE=/usr/bin/bpftrace
 # The exec probe reads this architecture's syscall registers.
 ARCH=x86_64
@@ -68,6 +69,8 @@ fi
 # The tray, root-owned like the service, for every desktop user at login.
 install -d -o root -g root -m 0755 "$INSTALL_DIR/tray"
 install -o root -g root -m 0644 "$SOURCE"/tray/{constants,alerts,network,agent_watch_tray}.py "$INSTALL_DIR/tray/"
+install -o root -g root -m 0755 "$SOURCE/tray/show-log.sh" "$INSTALL_DIR/tray/"
+ln -sfn "$INSTALL_DIR/tray/show-log.sh" "$LOG_CMD"
 install -o root -g root -m 0644 "$SOURCE/$TRAY_UNIT" "$USER_UNIT_DIR/$TRAY_UNIT"
 systemctl --global enable "$TRAY_UNIT"
 # Start it now for the user who ran sudo; other users get it at their next login.
@@ -77,5 +80,5 @@ if [ -n "${SUDO_USER:-}" ]; then
 fi
 
 echo "agent-watch is running. The log is $LOG_DIR/agent-watch.jsonl (older parts gzipped beside it)."
-echo "Read it with: zcat -f $LOG_DIR/agent-watch.jsonl* | jq ."
+echo "Read it from the tray menu (Open the log), or run agent-watch-log in a terminal; agent-watch-log -f follows it live."
 echo "Alerts are kept for good in $LOG_DIR/alerts.jsonl, and the tray icon shows them."

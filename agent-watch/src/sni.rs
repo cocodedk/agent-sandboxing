@@ -71,7 +71,7 @@ pub fn server_name(hello: &[u8]) -> Option<String> {
 }
 
 /// Letters, digits, dots, dashes and underscores only: nothing an agent could use to fake a log line.
-fn host_like(name: &str) -> bool {
+pub fn host_like(name: &str) -> bool {
     let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
     !name.is_empty() && name.len() <= HOST_MAX && name.chars().all(allowed)
 }

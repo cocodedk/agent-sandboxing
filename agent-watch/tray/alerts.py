@@ -65,6 +65,10 @@ def unseen(records, seen):
     return [r for r in records if r["time"] > seen]
 
 
+def dot(agent):
+    return c.AGENT_DOTS.get(agent, c.DOT_OTHER)
+
+
 def line_text(record, home):
     if record.get("kind") == c.KIND_LOST:
         count = record.get("count")
@@ -74,7 +78,7 @@ def line_text(record, home):
         path = c.HOME_SHORT + path[len(home):]
     verb = c.VERB_WROTE if record.get("mode") == c.MODE_WRITE else c.VERB_READ
     return c.LINE_ALERT.format(
-        comm=record.get("comm"), verb=verb, path=path, agent=record.get("agent"))
+        dot=dot(record.get("agent")), comm=record.get("comm"), verb=verb, path=path, agent=record.get("agent"))
 
 
 def icon_name(running, unseen_count):

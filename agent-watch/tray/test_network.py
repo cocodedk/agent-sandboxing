@@ -28,12 +28,12 @@ class LineTest(unittest.TestCase):
         return network.line_text(record, OWN)
 
     def test_lookup_and_connect_lines(self):
-        self.assertEqual(self.text(dns("api.github.com")), "claude looked up api.github.com")
-        self.assertEqual(self.text(conn("140.82.121.5")), "claude connected to 140.82.121.5:443")
+        self.assertEqual(self.text(dns("api.github.com")), "🟠 claude looked up api.github.com")
+        self.assertEqual(self.text(conn("140.82.121.5")), "🟠 claude connected to 140.82.121.5:443")
 
     def test_ipv6_in_brackets(self):
         self.assertEqual(self.text(conn("2607:6bc0::10")),
-                         "claude connected to [2607:6bc0::10]:443")
+                         "🟠 claude connected to [2607:6bc0::10]:443")
 
     def test_port_zero_hidden(self):
         self.assertIsNone(self.text(conn("2607:6bc0::10", 0)))
@@ -54,7 +54,7 @@ class LineTest(unittest.TestCase):
 
 
     def test_tls_line_names_the_site(self):
-        self.assertEqual(self.text(tls("github.com")), "claude opened github.com:443")
+        self.assertEqual(self.text(tls("github.com")), "🟠 claude opened github.com:443")
 
     def test_own_tls_site_hidden(self):
         self.assertIsNone(self.text(tls("api.anthropic.com")))
@@ -81,8 +81,8 @@ class NetworkTest(unittest.TestCase):
             net = network.Network(path, resolve=lambda *_: [])
             net.poll()
         self.assertEqual(len(net.items), c.NET_ITEMS)
-        self.assertEqual(net.items[-1][1], "claude looked up h16.example")
-        self.assertEqual(net.items[0][1], "claude looked up h2.example")
+        self.assertEqual(net.items[-1][1], "🟠 claude looked up h16.example")
+        self.assertEqual(net.items[0][1], "🟠 claude looked up h2.example")
 
     def test_site_name_replaces_its_connect(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,7 +93,7 @@ class NetworkTest(unittest.TestCase):
             net = network.Network(path, resolve=lambda *_: [])
             net.poll()
         lines = [item[1] for item in net.items]
-        self.assertEqual(lines, ["claude connected to 1.1.1.1:443", "claude opened github.com:443"])
+        self.assertEqual(lines, ["🟠 claude connected to 1.1.1.1:443", "🟠 claude opened github.com:443"])
 
 
 if __name__ == "__main__":

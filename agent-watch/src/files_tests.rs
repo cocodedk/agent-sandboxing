@@ -9,7 +9,7 @@ const UNIT: &str = include_str!("../agent-watch.service");
 const INSTALL: &str = include_str!("../install.sh");
 const TRAY_UNIT: &str = include_str!("../agent-watch-tray.service");
 const TRAY_CONSTANTS: &str = include_str!("../tray/constants.py");
-const SOURCES: [&str; 21] = [
+const SOURCES: [&str; 25] = [
     include_str!("main.rs"),
     include_str!("clock.rs"),
     include_str!("main_tests.rs"),
@@ -22,6 +22,8 @@ const SOURCES: [&str; 21] = [
     include_str!("writer_tests.rs"),
     include_str!("constants/mod.rs"),
     include_str!("constants/network.rs"),
+    include_str!("constants/program.rs"),
+    include_str!("constants/danger.rs"),
     include_str!("danger.rs"),
     include_str!("danger_tests.rs"),
     include_str!("record.rs"),
@@ -31,9 +33,11 @@ const SOURCES: [&str; 21] = [
     include_str!("sni.rs"),
     include_str!("sni_tests.rs"),
     include_str!("network_tests.rs"),
+    include_str!("dns.rs"),
+    include_str!("dns_tests.rs"),
 ];
 const TEST_MARK: &str = "#[test]\n";
-const EXPECTED_TESTS: usize = 53;
+const EXPECTED_TESTS: usize = 61;
 
 #[test]
 fn unit_runs_the_installed_binary() {

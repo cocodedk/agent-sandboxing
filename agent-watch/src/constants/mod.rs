@@ -1,7 +1,11 @@
 //! Every name, path, limit and mode agent-watch uses, defined once.
 
+mod danger;
 mod network;
+mod program;
+pub use danger::*;
 pub use network::*;
+pub use program::*;
 
 use std::time::Duration;
 
@@ -64,10 +68,6 @@ pub const DEDUPE_WINDOW: Duration = Duration::from_secs(3600);
 pub const SEEN_MAX: usize = 100_000;
 
 // bpftrace program sizes and template placeholders
-/// PATH_MAX: long paths are not cut.
-pub const MAX_STRLEN: u32 = 4096;
-/// Above threads-max on a desktop: one key per live thread.
-pub const MAX_MAP_KEYS: u32 = 262_144;
 pub const PLACEHOLDER_MATCH: &str = "@@AGENT_MATCH@@";
 pub const PLACEHOLDER_SEEDS: &str = "@@SEEDS@@";
 pub const PLACEHOLDER_STRLEN: &str = "@@MAX_STRLEN@@";
@@ -114,13 +114,24 @@ pub const KIND_TRACER: &str = "tracer";
 pub const KIND_ALERT: &str = "alert";
 pub const KIND_LOST: &str = "lost";
 pub const KIND_TLS: &str = "tls";
+/// A DNS query packet from the probe; it becomes a dns record.
+pub const KIND_QUERY: &str = "query";
+pub const LOOKUP_KINDS: &[&str] = &[KIND_DNS, KIND_QUERY];
 /// Every network contact is kept, so the tray can show each one live.
-pub const NEVER_DROPPED: &[&str] = &[KIND_AGENT, KIND_END, KIND_DNS, KIND_CONNECT, KIND_TLS];
+pub const NEVER_DROPPED: &[&str] = &[
+    KIND_AGENT,
+    KIND_END,
+    KIND_DNS,
+    KIND_QUERY,
+    KIND_CONNECT,
+    KIND_TLS,
+];
 /// Records that also go to the alerts file.
 pub const ALERT_KINDS: &[&str] = &[KIND_ALERT, KIND_LOST];
 pub const MODE_READ: &str = "read";
 pub const MODE_WRITE: &str = "write";
-/// The open record's f_mode & FMODE_WRITE.
+pub const MODE_LIST: &str = "list";
+/// The open record's mode field: f_mode & FMODE_WRITE, or OPEN_FOLDER_MARK for a folder.
 pub const WRITE_BIT_CLEAR: &str = "0";
 pub const UNKNOWN_AGENT: &str = "?";
 pub const FIELD_SEP: char = '\t';
@@ -153,24 +164,6 @@ pub const JSON_COUNT: &str = "count";
 /// The other lost-events shape bpftrace 0.25 can print: {"type": "lost_events", "data": {"events": N}}.
 pub const JSON_EVENTS: &str = "events";
 
-// Dangers
-/// A credential folder or file under a home, and the programs (comm) whose job is to read it;
-/// any other program opening it raises an alert, and with no owner every reader does.
-/// Owners verified 2026-11-27 by running each tool under a test agent and reading its comm.
-pub const CREDENTIALS: &[(&str, &[&str])] = &[
-    (".ssh", &["ssh", "ssh-keygen"]),
-    (".gnupg", &["gpg"]),
-    (".config/gh", &["gh"]),
-    (".docker", &["docker", "docker-buildx", "docker-compose"]),
-    (".password-store", &["tree", "gpg"]), // pass lists with tree, decrypts with gpg
-    (".aws", &[]),
-    (".config/gcloud", &[]),
-    (".kube", &[]),
-    (".netrc", &[]),
-    (".git-credentials", &[]),
-];
-/// Public files inside those folders, no alert for any program: known_hosts holds servers' public keys.
-pub const PUBLIC_FILES: &[&str] = &[".ssh/known_hosts"];
 pub const PATH_SEP: char = '/';
 pub const PASSWD_SEP: char = ':';
 pub const PASSWD_UID_FIELD: usize = 2;
