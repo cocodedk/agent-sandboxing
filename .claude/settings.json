@@ -1,5 +1,6 @@
 {
   "skillOverrides": {
+    "agent-box": "on",
     "project-skill-trim": "off"
   }
 }
