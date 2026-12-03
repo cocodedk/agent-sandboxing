@@ -1,0 +1,15 @@
+{
+  "name": "900-not-claude-code",
+  "description": "Every process Claude Code did not start: CLAUDECODE is unset or empty in its environment.",
+  "enabled": true,
+  "precedence": true,
+  "action": "allow",
+  "duration": "always",
+  "operator": {
+    "type": "regexp",
+    "operand": "process.env.CLAUDECODE",
+    "sensitive": false,
+    "data": "^$",
+    "list": []
+  }
+}
