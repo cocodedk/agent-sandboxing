@@ -1,4 +1,4 @@
-//! Constants for the network side: TLS site names, lost-event parsing and desktop notifications.
+//! Constants for the network side: TLS site names, DNS queries, lost-event parsing and desktop notifications.
 
 use std::time::Duration;
 
@@ -23,6 +23,24 @@ pub const NAME_TYPE_HOST: u8 = 0;
 pub const NAME_LIST_LENGTH: usize = 2;
 pub const HOST_MAX: usize = 253;
 pub const HEX_SEP: char = ' ';
+
+// DNS queries: an agent's UDP to port 53 names the host in clear, whichever program sent it
+pub const DNS_PORT: u16 = 53;
+pub const PLACEHOLDER_DNS_PORT: &str = "@@DNS_PORT@@";
+pub const PLACEHOLDER_DNS_READ: &str = "@@DNS_READ@@";
+pub const PLACEHOLDER_DNS_HEADER: &str = "@@DNS_HEADER@@";
+pub const DNS_HEADER: usize = 12;
+/// The header and the longest name on the wire.
+pub const DNS_READ: usize = DNS_HEADER + 255;
+/// Header bytes 2 (flags: the QR bit marks a response) and 4-5 (the question count).
+pub const DNS_FLAGS_AT: usize = 2;
+pub const DNS_RESPONSE_BIT: u8 = 0x80;
+pub const DNS_QUESTIONS_AT: usize = 4;
+/// Longer is a compression pointer, which a question's name never needs.
+pub const DNS_LABEL_MAX: u8 = 63;
+pub const DNS_LABEL_SEP: &str = ".";
+/// A library lookup and its queries (one per address family, and retries) are one record within this time.
+pub const DNS_REPEAT: Duration = Duration::from_secs(2);
 
 // Desktop notifications, sent by root: agents running as the user cannot stop them
 pub const NOTIFY_SEND: &str = "/usr/bin/notify-send";

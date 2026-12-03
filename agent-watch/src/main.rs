@@ -3,6 +3,7 @@
 mod clock;
 mod constants;
 mod danger;
+mod dns;
 mod events;
 mod notifier;
 mod program;

@@ -31,12 +31,12 @@ def line_text(record, own):
         host = str(record.get("host"))
         if is_own_host(agent, host):
             return None
-        return c.LINE_TLS.format(agent=agent, host=host, port=record.get("port"))
+        return c.LINE_TLS.format(dot=alerts.dot(agent), agent=agent, host=host, port=record.get("port"))
     if record.get("kind") == c.KIND_DNS:
         host = str(record.get("host")).lower()
         if is_own_host(agent, host):
             return None
-        return c.LINE_LOOKUP.format(agent=agent, host=host)
+        return c.LINE_LOOKUP.format(dot=alerts.dot(agent), agent=agent, host=host)
     if record.get("kind") != c.KIND_CONNECT:
         return None
     port = record.get("port")
@@ -45,7 +45,7 @@ def line_text(record, own):
         return None
     if ":" in addr:
         addr = c.ADDR_V6.format(addr=addr)
-    return c.LINE_CONNECT.format(agent=agent, addr=addr, port=port)
+    return c.LINE_CONNECT.format(dot=alerts.dot(agent), agent=agent, addr=addr, port=port)
 
 
 class Network:

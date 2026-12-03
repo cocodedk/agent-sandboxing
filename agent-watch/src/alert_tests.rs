@@ -34,6 +34,13 @@ fn the_folder_tool_gives_no_alert() {
 }
 
 #[test]
+fn a_folder_opened_to_list_it_gives_no_alert() {
+    let records = events().handle(&open("du", "4", ".ssh"));
+    assert_eq!(kinds(&records), ["open"]);
+    assert_eq!(records[0]["mode"], "list");
+}
+
+#[test]
 fn a_second_reader_is_caught_after_the_open_is_deduped() {
     let mut events = events();
     events.handle(&open("ssh", "0", ".ssh/id_ed25519"));

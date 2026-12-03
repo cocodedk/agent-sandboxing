@@ -9,11 +9,14 @@
 #define AF_INET 2
 #define AF_INET6 10
 #define FMODE_WRITE 0x2
+#define S_IFMT 0xF000
+#define S_IFDIR 0x4000
 
 config = {
   missing_probes = warn;
   max_strlen = @@MAX_STRLEN@@;
   max_map_keys = @@MAX_MAP_KEYS@@;
+  perf_rb_pages = @@RING_BUFFER_PAGES@@;
 }
 
 BEGIN
@@ -35,22 +38,13 @@ kprobe:__x64_sys_execve
   $i = 0;
   while ($i < @@DEBUG_MAX_ARGS@@) {
     $arg = *uptr((uint64 *)($argv + $i * @@POINTER_BYTES@@));
-    if ($arg == 0) {
-      break;
-    }
+    if ($arg == 0) { break; }
     $text = str(uptr((int8 *)$arg), @@DEBUG_PREFIX_READ@@);
-    if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) {
-      $flag = 1;
-    }
-    if (strncmp($text, "@@CHILD_TYPE@@", @@CHILD_TYPE_LEN@@) == 0) {
-      $helper = 1;
-      break;
-    }
+    if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) { $flag = 1; }
+    if (strncmp($text, "@@CHILD_TYPE@@", @@CHILD_TYPE_LEN@@) == 0) { $helper = 1; break; }
     $i++;
   }
-  if ($flag && !$helper) {
-    @debug[(uint64)tid] = 1;
-  }
+  if ($flag && !$helper) { @debug[(uint64)tid] = 1; }
 }
 
 kprobe:__x64_sys_execveat
@@ -62,22 +56,13 @@ kprobe:__x64_sys_execveat
   $i = 0;
   while ($i < @@DEBUG_MAX_ARGS@@) {
     $arg = *uptr((uint64 *)($argv + $i * @@POINTER_BYTES@@));
-    if ($arg == 0) {
-      break;
-    }
+    if ($arg == 0) { break; }
     $text = str(uptr((int8 *)$arg), @@DEBUG_PREFIX_READ@@);
-    if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) {
-      $flag = 1;
-    }
-    if (strncmp($text, "@@CHILD_TYPE@@", @@CHILD_TYPE_LEN@@) == 0) {
-      $helper = 1;
-      break;
-    }
+    if (strncmp($text, "@@DEBUG_PREFIX@@", @@DEBUG_PREFIX_LEN@@) == 0) { $flag = 1; }
+    if (strncmp($text, "@@CHILD_TYPE@@", @@CHILD_TYPE_LEN@@) == 0) { $helper = 1; break; }
     $i++;
   }
-  if ($flag && !$helper) {
-    @debug[(uint64)tid] = 1;
-  }
+  if ($flag && !$helper) { @debug[(uint64)tid] = 1; }
 }
 
 tracepoint:sched:sched_process_exec
@@ -120,8 +105,13 @@ tracepoint:sched:sched_process_exit
 fentry:security_file_open
 /has_key(@agent, (uint64)pid)/
 {
+  // the mode field: 0 read, FMODE_WRITE write, the folder mark for a folder
+  $mode = (uint64)(args.file->f_mode & FMODE_WRITE);
+  if ((args.file->f_inode->i_mode & S_IFMT) == S_IFDIR) {
+    $mode = (uint64)@@OPEN_FOLDER_MARK@@;
+  }
   printf("open\t%d\t%d\t%d\t%s\t%d\t%s\n", pid, @agent[(uint64)pid], strlen(comm), comm,
-         args.file->f_mode & FMODE_WRITE, path(args.file->f_path));
+         $mode, path(args.file->f_path, @@OPEN_PATH_READ@@));
 }
 
 fentry:security_socket_connect
@@ -143,6 +133,31 @@ uprobe:libc:getaddrinfo
 /has_key(@agent, (uint64)pid)/
 {
   printf("dns\t%d\t%d\t%d\t%s\t%s\n", pid, @agent[(uint64)pid], strlen(comm), comm, str(arg0));
+}
+
+// A DNS query names its host in clear, whichever program or resolver sent it: an agent's UDP to port 53.
+// sendto puts the server in the message (sin6_port sits where sin_port does); a connected socket holds it.
+fentry:udp_sendmsg,
+fentry:udpv6_sendmsg
+/has_key(@agent, (uint64)pid)/
+{
+  $port = bswap(args.sk->__sk_common.skc_dport);
+  if (args.msg->msg_name != 0) {
+    $port = bswap(((struct sockaddr_in *)args.msg->msg_name)->sin_port);
+  }
+  $kind = args.msg->msg_iter.iter_type;
+  $data = (uint8 *)args.msg->msg_iter.ubuf;
+  $len = args.len;
+  if ($kind == @@ITER_IOVEC@@) {
+    $data = (uint8 *)args.msg->msg_iter.__iov->iov_base;
+    $len = args.msg->msg_iter.__iov->iov_len;
+  }
+  if ($len > @@DNS_READ@@) {
+    $len = @@DNS_READ@@;
+  }
+  if ($port == @@DNS_PORT@@ && ($kind == @@ITER_UBUF@@ || $kind == @@ITER_IOVEC@@) && $len > @@DNS_HEADER@@) {
+    printf("query\t%d\t%d\t%d\t%s\t%rh\n", pid, @agent[(uint64)pid], strlen(comm), comm, buf(uptr($data), $len));
+  }
 }
 
 // A TLS ClientHello names the site (SNI) in clear: an agent's first bytes on a connection, when they are one.

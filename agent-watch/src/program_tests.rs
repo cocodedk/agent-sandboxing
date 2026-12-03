@@ -7,8 +7,9 @@ use tempfile::TempDir;
 
 use super::{Names, Seeds, fill, scan, seed_block};
 use crate::constants::{
-    AGENT_NAMES, CHILD_TYPE_PREFIX, DEBUG_FLAG_PREFIX, DEBUG_MAX_ARGS, DEBUG_PREFIX_READ,
-    MAX_MAP_KEYS, MAX_STRLEN, POINTER_BYTES, PROC_CMDLINE, PROC_STAT,
+    AGENT_NAMES, CHILD_TYPE_PREFIX, DEBUG_FLAG_PREFIX, DEBUG_MAX_ARGS, DEBUG_PREFIX_READ, DNS_PORT,
+    MAX_MAP_KEYS, MAX_STRLEN, OPEN_FOLDER_MARK, OPEN_PATH_READ, POINTER_BYTES, PROC_CMDLINE,
+    PROC_STAT, RING_BUFFER_PAGES,
 };
 
 pub(crate) const TEMPLATE: &str = include_str!("../agent-watch.bt");
@@ -43,11 +44,15 @@ fn fill_leaves_no_placeholder() {
     assert!(!text.contains("@@"));
     assert!(text.contains(&format!("max_strlen = {MAX_STRLEN};")));
     assert!(text.contains(&format!("max_map_keys = {MAX_MAP_KEYS};")));
+    assert!(text.contains(&format!("perf_rb_pages = {RING_BUFFER_PAGES};")));
+    assert!(text.contains(&format!("path(args.file->f_path, {OPEN_PATH_READ})")));
+    assert!(text.contains(&format!("$mode = (uint64){OPEN_FOLDER_MARK};")));
     assert!(text.contains(&format!("while ($i < {DEBUG_MAX_ARGS})")));
     assert!(text.contains(&format!(
         "$text = str(uptr((int8 *)$arg), {DEBUG_PREFIX_READ});"
     )));
     assert!(text.contains(&format!("$argv + $i * {POINTER_BYTES}")));
+    assert!(text.contains(&format!("$port == {DNS_PORT} &&")));
     for prefix in [DEBUG_FLAG_PREFIX, CHILD_TYPE_PREFIX] {
         assert!(text.contains(&format!("strncmp($text, \"{prefix}\", {})", prefix.len())));
     }

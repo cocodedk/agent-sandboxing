@@ -90,6 +90,10 @@ class Tray:
         mark = self.item(c.MENU_MARK_SEEN, sensitive=True)
         mark.connect("activate", self.mark_seen)
         menu.append(mark)
+        for label, command in ((c.MENU_OPEN_LOG, c.SHOW_LOG_CMD), (c.MENU_FOLLOW_LOG, c.FOLLOW_LOG_CMD)):
+            item = self.item(label, sensitive=True)
+            item.connect("activate", self.run_in_terminal, command)
+            menu.append(item)
         menu.show_all()
         return menu
 
@@ -98,6 +102,12 @@ class Tray:
         item = Gtk.MenuItem(label=label)
         item.set_sensitive(sensitive)
         return item
+
+    def run_in_terminal(self, _item, command):
+        try:
+            GLib.spawn_async(command, flags=GLib.SpawnFlags.SEARCH_PATH)  # GLib reaps the terminal
+        except GLib.Error as error:
+            self.notify(c.NOTE_NO_TERMINAL, error.message)
 
     def mark_seen(self, _item):
         if self.records:

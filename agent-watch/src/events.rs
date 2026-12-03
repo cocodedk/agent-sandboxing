@@ -9,10 +9,12 @@ use serde_json::{Value, json};
 use crate::constants::{
     DEDUPE_WINDOW, FIELD_AGENT, FIELD_AGENT_PID, FIELD_COMM, FIELD_PID, FIELD_SEP, HEAD_FIELDS,
     HEX_RADIX, JSON_ATTACHED, JSON_COUNT, JSON_DATA, JSON_EVENTS, JSON_LOST, JSON_PRINTF,
-    JSON_TYPE, KIND_AGENT, KIND_ALERT, KIND_OPEN, KIND_TLS, LINE_END, LOST_COUNT_END,
-    LOST_COUNT_KEY, LOST_MARK, NEVER_DROPPED, SEEN_MAX, UNKNOWN_AGENT,
+    JSON_TYPE, KIND_AGENT, KIND_ALERT, KIND_DNS, KIND_OPEN, KIND_QUERY, KIND_TLS, LINE_END,
+    LOOKUP_KINDS, LOST_COUNT_END, LOST_COUNT_KEY, LOST_MARK, NEVER_DROPPED, OPEN_FOLDER_MARK,
+    SEEN_MAX, UNKNOWN_AGENT,
 };
 use crate::danger::Credentials;
+use crate::dns::Lookups;
 use crate::program::Names;
 use crate::record::{Details, Record, details, head, lost, split_comm, tracer};
 
@@ -34,6 +36,7 @@ pub struct Events {
     window_start: Instant,
     seen: HashSet<u64>,
     keys: RandomState,
+    lookups: Lookups,
 }
 
 impl Events {
@@ -44,6 +47,7 @@ impl Events {
             window_start: Instant::now(),
             seen: HashSet::new(),
             keys: RandomState::new(),
+            lookups: Lookups::default(),
         }
     }
 
@@ -109,9 +113,17 @@ impl Events {
         // A repeat is dropped before its record is built: most events are repeats.
         if NEVER_DROPPED.contains(&kind) || self.first_in_window(root, kind, detail, now) {
             let Some(details) = details(kind, detail) else {
-                // A ClientHello without a site name (an address, or cut short) is no record.
-                return (kind == KIND_TLS).then(Vec::new);
+                // A ClientHello without a site name, or a packet that is no DNS query, is no record.
+                return [KIND_TLS, KIND_QUERY].contains(&kind).then(Vec::new);
             };
+            // A library lookup and the queries it sends are one dns record.
+            let host = details.first().and_then(|(_, host)| host.as_str());
+            if LOOKUP_KINDS.contains(&kind)
+                && !self.lookups.fresh(pid, host.unwrap_or_default(), now)
+            {
+                return Some(records);
+            }
+            let kind = if kind == KIND_QUERY { KIND_DNS } else { kind };
             records.push(self.record(kind, pid, root, comm, details));
         }
         if kind == KIND_OPEN {
@@ -120,7 +132,7 @@ impl Events {
         Some(records)
     }
 
-    /// An alert when comm opened a credential path that is not its own; checked before the open
+    /// An alert when comm opened a credential file (a folder only lists names) that is not its own; checked before the open
     /// dedupe, which ignores comm, with a repeat key of its own that includes comm.
     fn alert(
         &mut self,
@@ -130,9 +142,10 @@ impl Events {
         detail: &str,
         now: Instant,
     ) -> Option<Record> {
-        let (_, path) = detail.split_once(FIELD_SEP)?;
+        let (mode, path) = detail.split_once(FIELD_SEP)?;
         let key = || format!("{comm}{FIELD_SEP}{detail}");
-        if !self.credentials.foreign(comm, path)
+        if mode == OPEN_FOLDER_MARK
+            || !self.credentials.foreign(comm, path)
             || !self.first_in_window(root, KIND_ALERT, &key(), now)
         {
             return None;

@@ -6,8 +6,10 @@ use crate::clock::now_iso;
 use crate::constants::{
     FIELD_ADDR, FIELD_COUNT, FIELD_HOST, FIELD_KIND, FIELD_MESSAGE, FIELD_MODE, FIELD_PATH,
     FIELD_PORT, FIELD_SEP, FIELD_TIME, KIND_CONNECT, KIND_DNS, KIND_EXEC, KIND_LOST, KIND_OPEN,
-    KIND_TLS, KIND_TRACER, MODE_READ, MODE_WRITE, WRITE_BIT_CLEAR,
+    KIND_QUERY, KIND_TLS, KIND_TRACER, MODE_LIST, MODE_READ, MODE_WRITE, OPEN_FOLDER_MARK,
+    WRITE_BIT_CLEAR,
 };
+use crate::dns::query_name;
 use crate::sni::{from_hex, server_name};
 
 /// One log line: keys keep the order they were inserted in.
@@ -43,10 +45,10 @@ pub fn details(kind: &str, detail: &str) -> Option<Details> {
     let (head, tail) = detail.split_once(FIELD_SEP).unwrap_or((detail, ""));
     Some(match kind {
         KIND_OPEN => {
-            let mode = if head == WRITE_BIT_CLEAR {
-                MODE_READ
-            } else {
-                MODE_WRITE
+            let mode = match head {
+                WRITE_BIT_CLEAR => MODE_READ,
+                OPEN_FOLDER_MARK => MODE_LIST,
+                _ => MODE_WRITE,
             };
             vec![(FIELD_PATH, json!(tail)), (FIELD_MODE, json!(mode))]
         }
@@ -56,6 +58,7 @@ pub fn details(kind: &str, detail: &str) -> Option<Details> {
             (FIELD_PORT, json!(head.parse::<i64>().ok()?)),
         ],
         KIND_DNS => vec![(FIELD_HOST, json!(detail))],
+        KIND_QUERY => vec![(FIELD_HOST, json!(query_name(&from_hex(detail)?)?))],
         KIND_TLS => {
             let (addr, hello) = tail.split_once(FIELD_SEP)?;
             vec![
