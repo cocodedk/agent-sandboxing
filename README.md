@@ -84,4 +84,4 @@ The sandbox this project wraps is Anthropic's [sandbox-runtime](https://github.c
 
 ## License
 
-Apache-2.0 | © 2026 [Cocode](https://cocode.dk) | Created by [Babak Bandpey](https://linkedin.com/in/babakbandpey) | [LICENSE](LICENSE)
+MITNC-1.0 | © 2026 [Cocode](https://cocode.dk) | Created by [Babak Bandpey](https://linkedin.com/in/babakbandpey) | [LICENSE](LICENSE)
